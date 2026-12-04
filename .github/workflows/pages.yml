@@ -1,0 +1,70 @@
+name: 建置與部署 GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: 建置公開網站
+        run: python -I tools/build.py
+      - name: 安裝瀏覽器測試工具
+        run: |
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: 驗證專案路徑、互動與版面
+        run: python -I tools/check_site.py
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/deploy-pages@v4
+        id: deployment
+
+  verify:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - name: 重建並安裝瀏覽器測試工具
+        run: |
+          python -I tools/build.py
+          python -m pip install playwright==1.56.0
+          python -m playwright install --with-deps chromium
+      - name: 驗證正式網站
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.page_url }}
+        run: |
+          test -n "$SITE_URL"
+          python -I tools/check_site.py "$SITE_URL"

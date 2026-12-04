@@ -1,0 +1,13 @@
+/dist/
+/source/
+/docs/LEARNING_PROGRESS.md
+/docs/EXPERIMENT_LOG.md
+/docs/review/
+*.pdf
+.env
+.env.*
+*.pem
+*.key
+*.jsonl
+__pycache__/
+node_modules/

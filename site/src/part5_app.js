@@ -31,7 +31,7 @@ const RENDER={};
 // ---- 總覽 ----
 RENDER.overview=()=>{$("#v-overview").innerHTML=`
 <h2>從文字預測到可靠流程</h2>
-<p class="lead">先理解模型怎麼產生答案，再看怎麼補資料、驗證提案、安排任務和驗收結果。七個主題串起同一條工程流程，重點、算例和情境解析都可以直接閱讀。</p>
+<p class="lead">給已有開發與除錯經驗、正在導入 AI Agent 的工程師。從模型輸出一路看到系統驗收，每個主題都有完整解說，並可展開「工程深入」閱讀算式、介面契約或量測案例。</p>
 <p>主題一、二說明模型怎麼讀資料。主題三、四把模型的提案接進可追查的流程。主題五、六處理時間與資源限制，最後用主題七把各層的結果串起來。</p>
 <p><a class="btn primary" href="#topics">閱讀七大主題</a></p>
 ${table(OVERVIEW)}
@@ -47,7 +47,7 @@ RENDER.topics=()=>{const v=$("#v-topics");
     v.querySelectorAll("#topictabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.id===cur));
     $("#topicbody").innerHTML=`<div class="topic-head"><div><h2 style="margin-top:.4rem">${t.name}</h2><p class="lead"><b>一句話：</b>${t.one}</p></div>
       <button class="btn ${done[t.id]?"ok":""}" id="markdone">${done[t.id]?"✓ 已複習（點擊取消）":"標記為已複習"}</button></div>
-      ${t.secs.map(s=>`<details class="sec" open><summary><span>${s.t}</span></summary><div class="body">${body(s.body)}</div></details>`).join("")}
+      ${t.secs.map(s=>`<details class="sec" ${s.advanced?"":"open"}><summary><span>${s.t}</span></summary><div class="body">${body(s.body)}</div></details>`).join("")}
       <h3>易混淆點</h3><ul class="tight confuse">${t.confuse.map(c=>`<li>${c}</li>`).join("")}</ul>
       <div class="toolbar" style="justify-content:space-between;margin-top:1.2rem"><button class="btn" id="prevT" ${t.id==="t1"?"disabled":""}>← 上一主題</button><button class="btn primary" id="nextT" ${t.id==="t7"?"disabled":""}>下一主題 →</button></div>`;
     $("#markdone").onclick=()=>{done[t.id]=!done[t.id];store("done",done);updProg();paint();toast(done[t.id]?"已標記為已複習":"已取消標記")};

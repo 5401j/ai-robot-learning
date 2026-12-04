@@ -31,7 +31,9 @@ const RENDER={};
 // ---- 總覽 ----
 RENDER.overview=()=>{$("#v-overview").innerHTML=`
 <h2>從文字預測到可靠流程</h2>
-<p class="lead">先掌握模型如何形成輸出，再練習查找依據、限制操作和驗證結果。每個主題都可以獨立複習。</p>
+<p class="lead">先理解模型怎麼產生答案，再看怎麼補資料、驗證提案、安排任務和驗收結果。七個主題串起同一條工程流程，重點、算例和情境解析都可以直接閱讀。</p>
+<p>主題一、二說明模型怎麼讀資料。主題三、四把模型的提案接進可追查的流程。主題五、六處理時間與資源限制，最後用主題七把各層的結果串起來。</p>
+<p><a class="btn primary" href="#topics">閱讀七大主題</a></p>
 ${table(OVERVIEW)}
 <div class="quote">模型提出判斷，程式驗證條件並記錄實際結果。</div>
 <footer>學習進度、閃卡與檢核紀錄保存在這台瀏覽器。</footer>`};
@@ -45,7 +47,7 @@ RENDER.topics=()=>{const v=$("#v-topics");
     v.querySelectorAll("#topictabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.id===cur));
     $("#topicbody").innerHTML=`<div class="topic-head"><div><h2 style="margin-top:.4rem">${t.name}</h2><p class="lead"><b>一句話：</b>${t.one}</p></div>
       <button class="btn ${done[t.id]?"ok":""}" id="markdone">${done[t.id]?"✓ 已複習（點擊取消）":"標記為已複習"}</button></div>
-      ${t.secs.map((s,i)=>`<details class="sec" ${i===0?"open":""}><summary><span>${s.t}</span></summary><div class="body">${body(s.body)}</div></details>`).join("")}
+      ${t.secs.map(s=>`<details class="sec" open><summary><span>${s.t}</span></summary><div class="body">${body(s.body)}</div></details>`).join("")}
       <h3>易混淆點</h3><ul class="tight confuse">${t.confuse.map(c=>`<li>${c}</li>`).join("")}</ul>
       <div class="toolbar" style="justify-content:space-between;margin-top:1.2rem"><button class="btn" id="prevT" ${t.id==="t1"?"disabled":""}>← 上一主題</button><button class="btn primary" id="nextT" ${t.id==="t7"?"disabled":""}>下一主題 →</button></div>`;
     $("#markdone").onclick=()=>{done[t.id]=!done[t.id];store("done",done);updProg();paint();toast(done[t.id]?"已標記為已複習":"已取消標記")};
@@ -121,7 +123,7 @@ RENDER.script=()=>{$("#v-script").innerHTML=`<p class="eyebrow">反芻分享用<
   <h2>三分鐘電梯版</h2>${SCRIPT3.map(p=>`<p>${p}</p>`).join("")}
   <h2>十五分鐘分享</h2><ul class="timeline">${SCRIPT15.map(s=>`<li><div class="t">${s[0]}</div><div><b>${s[1]}</b><br>${s[2]}</div></li>`).join("")}</ul>
   <h2>講解用的生活例子</h2>${table({h:["概念","自製例子","怎麼說"],r:ANALOGY})}
-  <h2>建議的複習順序</h2><ol><li>先讀「總覽」與「六條主線」建立骨架。</li><li>逐主題讀「七大主題」，每讀完一個就標記。</li><li>用「名詞閃卡」過一輪，再看不懂的回主題頁搜尋。</li><li>完成自我檢核，依答錯的題目回頭複習。</li><li>對著「三分鐘版」講一次給別人聽，再練十五分鐘版。</li></ol>`};
+  <h2>從閱讀整理成分享</h2><ol><li>先讀「總覽」，再依序閱讀七個主題。</li><li>挑一個和工作相近的情境，從原始資料說到驗證結果。</li><li>用「三分鐘版」確認故事主線，再用十五分鐘版補上算例與工程取捨。</li></ol><p>名詞閃卡和自我檢核可按需要使用。</p>`};
 
 show(location.hash.slice(1)||"overview");updProg();
 </script>

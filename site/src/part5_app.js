@@ -8,14 +8,92 @@ function table(tb){return `<div class="tablewrap"><table><thead><tr>${tb.h.map(h
 function body(items){return items.map(it=>{
   if(it.p)return `<p>${it.p}</p>`; if(it.q)return `<div class="quote">${it.q}</div>`; if(it.note)return `<div class="note">${it.note}</div>`;
   if(it.table)return table(it.table); if(it.ul)return `<ul class="tight">${it.ul.map(l=>`<li>${l}</li>`).join("")}</ul>`;
+  if(it.lossChart)return lossChart();
   if(it.flow)return `<div class="flow">${esc(it.flow)}</div>`; return ""}).join("")}
+
+function lossChart(){
+  const rows=[["第 2 輪",.72,.79],["第 6 輪",.41,.96]];
+  return `<figure class="topic-visual loss-chart">
+    <figcaption>訓練 Loss 下降，驗證 Loss 反而上升</figcaption>
+    <div class="loss-key"><span>訓練 Loss</span><span>驗證 Loss</span></div>
+    ${rows.map(([label,train,validation])=>`<div class="loss-row"><b>${label}</b><div>
+      ${[train,validation].map((value,i)=>`<div class="loss-track" aria-label="${i?"驗證":"訓練"} Loss ${value}">
+        <span style="--bar:${value/1.2*100}%"></span><strong>${value.toFixed(2)}</strong></div>`).join("")}
+    </div></div>`).join("")}
+    <p class="visual-caption">自製示意。每條橫條都使用相同刻度（0–1.2）。</p>
+  </figure>`;
+}
+
+function diagramMarkup(diagram){
+  const steps=diagram.frames.map(([label],i)=>`<li data-visual-node="${i}"><span aria-hidden="true">${i+1}</span><b>${esc(label)}</b></li>`).join("");
+  const diagramBody=diagram.kind==="convolution"?`
+    <div class="conv">
+      <div class="conv-label">輸入像素</div>
+      <div class="conv-grid conv-input">${[2,2,6,6].map(value=>`<b>${value}</b>`).join("")}<span class="conv-window" aria-hidden="true"></span></div>
+      <div class="conv-label">卷積核 [−1, 1] ↓</div>
+      <div class="conv-grid conv-output">${[0,4,0].map((value,i)=>`<b data-visual-node="${i}">${value}</b>`).join("")}</div>
+    </div>`:`${diagram.kind==="lora"?'<div class="visual-input">輸入 x ↓</div>':""}<ol class="visual-flow ${diagram.kind||""}" style="--steps:${diagram.frames.length}" aria-label="流程">${steps}</ol>`;
+  return `<figure class="topic-visual" id="topic-visual" data-frame="0">
+    <figcaption>${esc(diagram.title)}</figcaption>
+    ${diagramBody}
+    <p class="visual-caption" aria-live="polite"></p>
+    <div class="visual-controls">
+      <button type="button" class="btn small" data-visual-action="previous">上一步</button>
+      <button type="button" class="btn small" data-visual-action="next">下一步</button>
+      <button type="button" class="btn small" data-visual-action="play">播放示意</button>
+      <span class="visual-count"></span>
+    </div>
+  </figure>`;
+}
+
+function connectTopicDiagram(diagram){
+  const figure=$("#topic-visual");
+  const nodes=[...figure.querySelectorAll("[data-visual-node]")];
+  const previous=$('[data-visual-action="previous"]',figure);
+  const next=$('[data-visual-action="next"]',figure);
+  const play=$('[data-visual-action="play"]',figure);
+  const last=diagram.frames.length-1;
+  let frame=0;
+  let timer=null;
+  function paint(){
+    figure.dataset.frame=frame;
+    nodes.forEach((node,i)=>node.setAttribute("aria-current",i===frame?"step":"false"));
+    $(".visual-caption",figure).textContent=diagram.frames[frame][1];
+    $(".visual-count",figure).textContent=`${frame+1} / ${diagram.frames.length}`;
+    previous.disabled=frame===0;
+    next.disabled=frame===last;
+    play.textContent=timer===null?"播放示意":"暫停播放";
+  }
+  function pause(){
+    if(timer===null)return;
+    clearInterval(timer);
+    timer=null;
+    paint();
+  }
+  previous.onclick=()=>{pause();frame--;paint()};
+  next.onclick=()=>{pause();frame++;paint()};
+  play.onclick=()=>{
+    if(timer!==null){pause();return}
+    if(frame===last)frame=0;
+    timer=setInterval(()=>{
+      frame++;
+      if(frame===last)pause();
+      else paint();
+    },2600);
+    paint();
+  };
+  paint();
+  return pause;
+}
 
 // ===== 導覽 =====
 const VIEWS=[["overview","總覽"],["topics","七大主題"],["threads","六條主線"],["cards","名詞閃卡"],["quiz","自我檢核"],["tool","決策小工具"],["script","講稿骨架"]];
 const main=$("#main"), nav=$("#nav");
+let pauseTopicDiagram=()=>{};
 VIEWS.forEach(([id,label])=>{const b=document.createElement("button");b.role="tab";b.textContent=label;b.dataset.view=id;b.onclick=()=>{location.hash=id};nav.appendChild(b);
   const s=document.createElement("section");s.className="view";s.id="v-"+id;main.appendChild(s)});
 function show(id){if(!VIEWS.some(v=>v[0]===id))id="overview";
+  if(id!=="topics")pauseTopicDiagram();
   nav.querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected",b.dataset.view===id));
   main.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="v-"+id));
   if(RENDER[id]&&!RENDER[id].done){RENDER[id]();RENDER[id].done=true}
@@ -31,8 +109,15 @@ const RENDER={};
 // ---- 總覽 ----
 RENDER.overview=()=>{$("#v-overview").innerHTML=`
 <h2>從文字預測到可靠流程</h2>
-<p class="lead">給已有開發與除錯經驗、正在導入 AI Agent 的工程師。從模型輸出一路看到系統驗收，每個主題都有完整解說，並可展開「工程深入」閱讀算式、介面契約或量測案例。</p>
-<p>主題一、二說明模型怎麼讀資料。主題三、四把模型的提案接進可追查的流程。主題五、六處理時間與資源限制，最後用主題七把各層的結果串起來。</p>
+<p class="lead">給已有開發與除錯經驗、正在導入 AI Agent 的工程師。每個主題可以先看圖、逐步播放，再閱讀機制與工程細節。</p>
+<figure class="topic-visual">
+  <figcaption>從問題到可驗收的結果</figcaption>
+  <ol class="visual-flow" style="--steps:3">
+    <li><b>理解與補資料</b><span>主題一、二</span></li>
+    <li><b>提案與執行</b><span>主題三、四</span></li>
+    <li><b>部署與驗收</b><span>主題五至七</span></li>
+  </ol>
+</figure>
 <p><a class="btn primary" href="#topics">閱讀七大主題</a></p>
 ${table(OVERVIEW)}
 <div class="quote">模型提出判斷，程式驗證條件並記錄實際結果。</div>
@@ -44,12 +129,15 @@ RENDER.topics=()=>{const v=$("#v-topics");
   <div class="toolbar"><input type="search" id="tsearch" placeholder="在目前主題內搜尋關鍵字，例如 LoRA、TTFT、Schema"><button class="btn small" id="openall">全部展開</button><button class="btn small" id="closeall">全部收合</button></div><div id="topicbody"></div>`;
   let cur=TOPICS.find(t=>t.id===store("topic"))?.id||"t1";
   const paint=()=>{const t=TOPICS.find(x=>x.id===cur);
+    pauseTopicDiagram();
     v.querySelectorAll("#topictabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.id===cur));
     $("#topicbody").innerHTML=`<div class="topic-head"><div><h2 style="margin-top:.4rem">${t.name}</h2><p class="lead"><b>一句話：</b>${t.one}</p></div>
       <button class="btn ${done[t.id]?"ok":""}" id="markdone">${done[t.id]?"✓ 已複習（點擊取消）":"標記為已複習"}</button></div>
+      ${diagramMarkup(TOPIC_DIAGRAMS[t.id])}
       ${t.secs.map(s=>`<details class="sec" ${s.advanced?"":"open"}><summary><span>${s.t}</span></summary><div class="body">${body(s.body)}</div></details>`).join("")}
       <h3>易混淆點</h3><ul class="tight confuse">${t.confuse.map(c=>`<li>${c}</li>`).join("")}</ul>
       <div class="toolbar" style="justify-content:space-between;margin-top:1.2rem"><button class="btn" id="prevT" ${t.id==="t1"?"disabled":""}>← 上一主題</button><button class="btn primary" id="nextT" ${t.id==="t7"?"disabled":""}>下一主題 →</button></div>`;
+    pauseTopicDiagram=connectTopicDiagram(TOPIC_DIAGRAMS[t.id]);
     $("#markdone").onclick=()=>{done[t.id]=!done[t.id];store("done",done);updProg();paint();toast(done[t.id]?"已標記為已複習":"已取消標記")};
     $("#prevT").onclick=()=>{cur="t"+(parseInt(cur[1])-1);store("topic",cur);paint();window.scrollTo({top:0})};
     $("#nextT").onclick=()=>{cur="t"+(parseInt(cur[1])+1);store("topic",cur);paint();window.scrollTo({top:0})};

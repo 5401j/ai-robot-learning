@@ -72,6 +72,42 @@ details.sec[open]>summary::after{content:"－"}
 details.sec>summary:hover{background:var(--surface-2)}
 details.sec .body{padding:.2rem 1rem .9rem;border-top:1px solid var(--line)}
 .topic-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.6rem;align-items:flex-start}
+.topic-visual{margin:.85rem 0 1.15rem;padding:clamp(.7rem,3vw,1.15rem);border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);min-width:0}
+.topic-visual figcaption{font-size:1.02rem;font-weight:800;line-height:1.4;margin-bottom:.65rem}
+.visual-flow{display:grid;grid-template-columns:repeat(var(--steps),minmax(0,1fr));gap:.75rem;list-style:none;margin:.45rem 0 0;padding:0}
+.visual-flow li{position:relative;display:grid;align-content:center;justify-items:center;gap:.25rem;min-height:4.5rem;padding:.4rem .18rem;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:.82rem;line-height:1.35;text-align:center;overflow-wrap:anywhere;transition:background-color .28s,border-color .28s}
+.visual-flow li>span{font-family:var(--font-mono);font-weight:700;color:var(--muted)}
+.visual-flow li[aria-current="step"],.conv-output b[aria-current="step"]{border-color:var(--accent);background:var(--accent-soft);color:var(--accent-ink);box-shadow:inset 0 0 0 1px var(--accent)}
+.visual-flow li[aria-current="step"]>span{color:var(--accent-ink)}
+.visual-flow:not(.lora):not(.dependency) li:not(:last-child)::after{content:"→";position:absolute;top:50%;left:100%;width:.75rem;transform:translateY(-50%);color:var(--muted);text-align:center}
+.visual-flow.lora,.visual-flow.dependency{grid-template-columns:repeat(2,minmax(0,1fr));column-gap:.6rem;row-gap:1.05rem;max-width:30rem;margin-inline:auto}
+.visual-flow.lora li:last-child,.visual-flow.dependency li:last-child{grid-column:1/-1;justify-self:center;width:65%;min-height:3.35rem}
+.visual-flow.lora li:not(:last-child)::after,.visual-flow.dependency li:not(:last-child)::after{position:absolute;top:100%;color:var(--muted);font-weight:700}
+.visual-flow.lora li:first-child::after,.visual-flow.dependency li:first-child::after{content:"↘";left:72%}
+.visual-flow.lora li:nth-child(2)::after,.visual-flow.dependency li:nth-child(2)::after{content:"↙";right:72%}
+.visual-input{text-align:center;font-family:var(--font-mono);font-size:.86rem;color:var(--muted)}
+.visual-caption{margin:.7rem 0 .4rem;font-size:.87rem}
+.visual-controls{display:flex;gap:.35rem;align-items:center;flex-wrap:wrap}
+.visual-controls .btn{min-height:2.3rem}
+.visual-controls .btn:disabled{opacity:.48;cursor:default}
+.visual-count{margin-left:auto;font-family:var(--font-mono);font-size:.8rem;color:var(--muted)}
+.conv{max-width:23rem;margin:auto}
+.conv-label{font-size:.8rem;color:var(--muted);margin:.35rem 0 .2rem}
+.conv-grid{display:grid;gap:.3rem;position:relative}
+.conv-input{grid-template-columns:repeat(4,minmax(0,1fr))}
+.conv-output{grid-template-columns:repeat(3,minmax(0,1fr))}
+.conv-grid b{display:grid;place-items:center;min-height:2.25rem;border:1px solid var(--line);border-radius:6px;background:var(--surface-2);font-family:var(--font-mono);transition:background-color .28s}
+.conv-window{position:absolute;inset:0 auto 0 0;width:calc((100% - .3rem)/2);border:2px solid var(--accent);border-radius:6px;pointer-events:none;transition:left .4s ease}
+[data-frame="1"] .conv-window{left:calc((100% + .3rem)/4)}
+[data-frame="2"] .conv-window{left:calc((100% + .3rem)/2)}
+.loss-key{display:flex;gap:1rem;flex-wrap:wrap;font-size:.78rem;color:var(--muted)}
+.loss-key span::before{content:"";display:inline-block;width:.65rem;height:.65rem;border-radius:2px;margin-right:.3rem;background:var(--accent)}
+.loss-key span:nth-child(2)::before{background:var(--warm)}
+.loss-row{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.5rem;align-items:center;font-size:.8rem;margin-top:.45rem}
+.loss-track{display:grid;grid-template-columns:minmax(0,1fr) 2.6rem;gap:.35rem;align-items:center;font-family:var(--font-mono)}
+.loss-track span{width:var(--bar);height:.65rem;border-radius:2px;background:var(--accent)}
+.loss-track:nth-child(2) span{background:var(--warm)}
+@media (prefers-reduced-motion:reduce){.visual-flow li,.conv-grid b,.conv-window{transition:none}}
 .btn{font:inherit;font-size:.88rem;font-weight:500;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);padding:.4rem .85rem;cursor:pointer}
 .btn:hover{background:var(--surface-2)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}

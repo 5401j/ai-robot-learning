@@ -2,6 +2,7 @@
 
 ## 2026-12-15
 
+- 補上 CNN／RNN／LSTM／Transformer 的架構參數、解碼設定和微調超參數各自的影響。新增 Loss、困惑度、分類和端到端指標的計算與判讀，附過擬合及類別不平衡的自製算例。
 - 補回 CNN、RNN／LSTM、Transformer 的架構脈絡，以及預訓練、SFT、PEFT、LoRA、QLoRA 的機制、算例與選擇條件。同步補充工具決策四路徑、VLM、ReAct 與兩種推論優化原理。
 
 ## 2026-12-04

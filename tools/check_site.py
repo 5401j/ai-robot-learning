@@ -16,7 +16,9 @@ VIEWS = ("overview", "topics", "threads", "cards", "quiz", "tool", "script")
 
 
 def check(browser, url, width):
-    page = browser.new_page(viewport={"width": width, "height": 900})
+    page = browser.new_page(viewport={"width": width, "height": 900},
+                            color_scheme="dark" if width == 320 else "light",
+                            reduced_motion="reduce" if width == 320 else "no-preference")
     errors = []
     external_requests = []
     page.on("pageerror", lambda error: errors.append(str(error)))
@@ -26,6 +28,15 @@ def check(browser, url, width):
         response = page.goto(url)
         assert response.ok
         assert response.body() == (ROOT / "dist" / "index.html").read_bytes()
+        page.keyboard.press("Tab")
+        expect(page.locator(".skip-link")).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.locator("main")).to_be_focused()
+        overview = page.get_by_role("tab", name="總覽")
+        overview.focus()
+        page.keyboard.press("ArrowRight")
+        expect(page.get_by_role("tab", name="七大主題")).to_be_focused()
+        expect(page.get_by_role("tabpanel", name="七大主題")).to_be_visible()
         for view in VIEWS:
             page.locator(f'#nav [data-view="{view}"]').click()
             expect(page.locator(f"#v-{view}")).to_be_visible()
@@ -47,13 +58,26 @@ def check(browser, url, width):
             diagram.get_by_role("button", name="上一步", exact=True).click()
             expect(diagram).to_have_attribute("data-frame", "0")
             expect(page.locator("#topicbody .quote")).to_be_visible()
+            for inline in page.locator("details.sec figure[data-frame]").all():
+                inline.get_by_role("button", name="下一步").click()
+                expect(inline).to_have_attribute("data-frame", "1")
+                expect(diagram).to_have_attribute("data-frame", "0")
             if number == 1:
-                expect(page.locator("#topicbody summary").first).to_contain_text("CNN、RNN／LSTM")
+                index = page.locator(".topic-index")
+                index.locator("summary").click()
+                index.get_by_role("button", name="從文字到注意力").click()
+                expect(page.locator("details.sec > summary").filter(has_text="從文字到注意力")).to_be_focused()
+                expect(page.locator(".attention-mask tr[aria-current=step] th")).to_have_text("位置 2")
+                expect(page.locator("details.sec > summary").first).to_contain_text("CNN、RNN／LSTM")
                 expect(page.get_by_text("架構參數會改變什麼", exact=True)).to_be_visible()
-                diagram.get_by_role("button", name="播放示意").click()
-                expect(diagram).to_have_attribute("data-frame", "1")
-                diagram.get_by_role("button", name="暫停播放").click()
-                expect(diagram.get_by_role("button", name="播放示意")).to_be_visible()
+                if width != 320:
+                    diagram.get_by_role("button", name="播放示意").click()
+                    expect(diagram).to_have_attribute("data-frame", "1")
+                    diagram.get_by_role("button", name="暫停播放").click()
+                    expect(diagram.get_by_role("button", name="播放示意")).to_be_visible()
+                else:
+                    assert page.locator(".conv-window").evaluate(
+                        "(element) => getComputedStyle(element).transitionDuration") == "0s"
             if number == 2:
                 expect(page.get_by_text("從預訓練到 SFT：模型在學什麼", exact=True)).to_be_visible()
                 expect(page.get_by_text("LoRA 與 QLoRA：訓練哪些權重，省哪種成本", exact=True)).to_be_visible()
@@ -77,6 +101,7 @@ def check(browser, url, width):
         expect(page.locator("#topicbody h2")).to_contain_text("主題七")
         page.locator("#tsearch").fill("虛構")
         expect(page.locator("#topicbody details:visible")).to_have_count(1)
+        expect(page.locator("#tstatus")).to_have_text("1 個段落符合")
         page.locator("#markdone").click()
         assert page.reload().ok
         expect(page.locator("#v-topics")).to_be_visible()
@@ -116,10 +141,10 @@ def check(browser, url, width):
 def run(url):
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch()
-        for width in (1280, 375):
+        for width in (1280, 375, 320):
             check(browser, url, width)
         browser.close()
-    print(f"桌面與 375px 版面、路由和互動驗證通過：{url}")
+    print(f"桌面、375px 與 320px 深色／減少動態效果版面、路由和互動驗證通過：{url}")
 
 
 if __name__ == "__main__":

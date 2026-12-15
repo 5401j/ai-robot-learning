@@ -9,6 +9,7 @@ function body(items){return items.map(it=>{
   if(it.p)return `<p>${it.p}</p>`; if(it.q)return `<div class="quote">${it.q}</div>`; if(it.note)return `<div class="note">${it.note}</div>`;
   if(it.table)return table(it.table); if(it.ul)return `<ul class="tight">${it.ul.map(l=>`<li>${l}</li>`).join("")}</ul>`;
   if(it.lossChart)return lossChart();
+  if(it.diagram)return diagramMarkup(it.diagram);
   if(it.flow)return `<div class="flow">${esc(it.flow)}</div>`; return ""}).join("")}
 
 function lossChart(){
@@ -24,17 +25,23 @@ function lossChart(){
   </figure>`;
 }
 
-function diagramMarkup(diagram){
+function diagramMarkup(diagram,id=""){
   const steps=diagram.frames.map(([label],i)=>`<li data-visual-node="${i}"><span aria-hidden="true">${i+1}</span><b>${esc(label)}</b></li>`).join("");
+  const mask=`<table class="attention-mask"><caption class="sr-only">查詢位置可讀取哪些鍵位置</caption>
+    <thead><tr><th scope="col">查詢</th>${[1,2,3,4].map(n=>`<th scope="col">鍵 ${n}</th>`).join("")}</tr></thead>
+    <tbody>${[1,2,3,4].map(row=>`<tr data-visual-node="${row-1}"><th scope="row">位置 ${row}</th>
+      ${[1,2,3,4].map(column=>column<=row?'<td class="visible-key"><span aria-hidden="true">✓</span><span class="sr-only">可見</span></td>':'<td><span aria-hidden="true">×</span><span class="sr-only">遮罩</span></td>').join("")}</tr>`).join("")}</tbody></table>
+    <p class="visual-legend">✓ 可見　× 遮罩</p>`;
   const diagramBody=diagram.kind==="convolution"?`
     <div class="conv">
       <div class="conv-label">輸入像素</div>
       <div class="conv-grid conv-input">${[2,2,6,6].map(value=>`<b>${value}</b>`).join("")}<span class="conv-window" aria-hidden="true"></span></div>
       <div class="conv-label">卷積核 [−1, 1] ↓</div>
       <div class="conv-grid conv-output">${[0,4,0].map((value,i)=>`<b data-visual-node="${i}">${value}</b>`).join("")}</div>
-    </div>`:`${diagram.kind==="lora"?'<div class="visual-input">輸入 x ↓</div>':""}<ol class="visual-flow ${diagram.kind||""}" style="--steps:${diagram.frames.length}" aria-label="流程">${steps}</ol>`;
-  return `<figure class="topic-visual" id="topic-visual" data-frame="0">
+    </div>`:diagram.kind==="causal"?mask:`${diagram.kind==="lora"?'<div class="visual-input">輸入 x ↓</div>':""}<ol class="visual-flow ${diagram.kind||""}" style="--steps:${diagram.frames.length}" aria-label="流程">${steps}</ol>`;
+  return `<figure class="topic-visual" ${id?`id="${id}"`:""} data-frame="0">
     <figcaption>${esc(diagram.title)}</figcaption>
+    <span class="visual-legend">自製教學示意</span>
     ${diagramBody}
     <p class="visual-caption" aria-live="polite"></p>
     <div class="visual-controls">
@@ -46,19 +53,19 @@ function diagramMarkup(diagram){
   </figure>`;
 }
 
-function connectTopicDiagram(diagram){
-  const figure=$("#topic-visual");
+function connectTopicDiagram(figure,diagram){
   const nodes=[...figure.querySelectorAll("[data-visual-node]")];
   const previous=$('[data-visual-action="previous"]',figure);
   const next=$('[data-visual-action="next"]',figure);
   const play=$('[data-visual-action="play"]',figure);
+  const caption=$(".visual-caption",figure);
   const last=diagram.frames.length-1;
   let frame=0;
   let timer=null;
   function paint(){
     figure.dataset.frame=frame;
     nodes.forEach((node,i)=>node.setAttribute("aria-current",i===frame?"step":"false"));
-    $(".visual-caption",figure).textContent=diagram.frames[frame][1];
+    caption.textContent=diagram.frames[frame][1];
     $(".visual-count",figure).textContent=`${frame+1} / ${diagram.frames.length}`;
     previous.disabled=frame===0;
     next.disabled=frame===last;
@@ -70,16 +77,17 @@ function connectTopicDiagram(diagram){
     timer=null;
     paint();
   }
-  previous.onclick=()=>{pause();frame--;paint()};
-  next.onclick=()=>{pause();frame++;paint()};
+  previous.onclick=()=>{pause();frame--;paint();if(previous.disabled)next.focus()};
+  next.onclick=()=>{pause();frame++;paint();if(next.disabled)previous.focus()};
   play.onclick=()=>{
     if(timer!==null){pause();return}
     if(frame===last)frame=0;
+    const reduced=matchMedia("(prefers-reduced-motion: reduce)").matches;
     timer=setInterval(()=>{
       frame++;
       if(frame===last)pause();
       else paint();
-    },2600);
+    },reduced?4200:2600);
     paint();
   };
   paint();
@@ -90,15 +98,37 @@ function connectTopicDiagram(diagram){
 const VIEWS=[["overview","總覽"],["topics","七大主題"],["threads","六條主線"],["cards","名詞閃卡"],["quiz","自我檢核"],["tool","決策小工具"],["script","講稿骨架"]];
 const main=$("#main"), nav=$("#nav");
 let pauseTopicDiagram=()=>{};
-VIEWS.forEach(([id,label])=>{const b=document.createElement("button");b.role="tab";b.textContent=label;b.dataset.view=id;b.onclick=()=>{location.hash=id};nav.appendChild(b);
-  const s=document.createElement("section");s.className="view";s.id="v-"+id;main.appendChild(s)});
+VIEWS.forEach(([id,label])=>{
+  const b=document.createElement("button");
+  b.type="button";b.role="tab";b.id="tab-"+id;b.textContent=label;b.dataset.view=id;
+  b.setAttribute("aria-controls","v-"+id);b.onclick=()=>{location.hash=id};nav.appendChild(b);
+  const s=document.createElement("section");
+  s.className="view";s.id="v-"+id;s.setAttribute("role","tabpanel");
+  s.setAttribute("aria-labelledby",b.id);s.tabIndex=0;main.appendChild(s)
+});
+nav.addEventListener("keydown",e=>{
+  const keys=["ArrowLeft","ArrowRight","Home","End"];
+  if(!keys.includes(e.key))return;
+  const buttons=[...nav.querySelectorAll("button")];
+  const index=buttons.indexOf(e.target);
+  if(index<0)return;
+  e.preventDefault();
+  const next=e.key==="Home"?0:e.key==="End"?buttons.length-1:
+    (index+(e.key==="ArrowLeft"?-1:1)+buttons.length)%buttons.length;
+  buttons[next].focus();buttons[next].click();
+});
 function show(id){if(!VIEWS.some(v=>v[0]===id))id="overview";
   if(id!=="topics")pauseTopicDiagram();
-  nav.querySelectorAll("button").forEach(b=>b.setAttribute("aria-selected",b.dataset.view===id));
+  nav.querySelectorAll("button").forEach(b=>{
+    const selected=b.dataset.view===id;
+    b.setAttribute("aria-selected",selected);
+    b.tabIndex=selected?0:-1;
+  });
   main.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="v-"+id));
   if(RENDER[id]&&!RENDER[id].done){RENDER[id]();RENDER[id].done=true}
   window.scrollTo({top:0})}
 window.addEventListener("hashchange",()=>show(location.hash.slice(1)));
+$(".skip-link").onclick=e=>{e.preventDefault();main.focus()};
 
 // ===== 進度 =====
 let done=store("done")||{};
@@ -125,28 +155,46 @@ ${table(OVERVIEW)}
 
 // ---- 七大主題 ----
 RENDER.topics=()=>{const v=$("#v-topics");
-  v.innerHTML=`<p class="eyebrow">模型基礎與工具 · 流程、部署與評估</p><div class="subtabs" id="topictabs">${TOPICS.map(t=>`<button data-id="${t.id}"><span class="dot"></span>${t.name.split("｜")[0]}</button>`).join("")}</div>
-  <div class="toolbar"><input type="search" id="tsearch" placeholder="在目前主題內搜尋關鍵字，例如 LoRA、TTFT、Schema"><button class="btn small" id="openall">全部展開</button><button class="btn small" id="closeall">全部收合</button></div><div id="topicbody"></div>`;
+  v.innerHTML=`<div class="subtabs" id="topictabs" role="group" aria-label="選擇主題">${TOPICS.map(t=>`<button data-id="${t.id}"><span class="dot" aria-hidden="true"></span>${t.name}</button>`).join("")}</div>
+  <div class="toolbar"><input type="search" id="tsearch" aria-label="搜尋目前主題" placeholder="搜尋目前主題"><button class="btn small" id="openall">全部展開</button><button class="btn small" id="closeall">全部收合</button></div><p class="search-status" role="status" id="tstatus" hidden></p><div id="topicbody"></div>`;
   let cur=TOPICS.find(t=>t.id===store("topic"))?.id||"t1";
   const paint=()=>{const t=TOPICS.find(x=>x.id===cur);
     pauseTopicDiagram();
-    v.querySelectorAll("#topictabs button").forEach(b=>b.setAttribute("aria-selected",b.dataset.id===cur));
-    $("#topicbody").innerHTML=`<div class="topic-head"><div><h2 style="margin-top:.4rem">${t.name}</h2><p class="lead"><b>一句話：</b>${t.one}</p></div>
-      <button class="btn ${done[t.id]?"ok":""}" id="markdone">${done[t.id]?"✓ 已複習（點擊取消）":"標記為已複習"}</button></div>
-      ${diagramMarkup(TOPIC_DIAGRAMS[t.id])}
+    v.querySelectorAll("#topictabs button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.id===cur));
+    $("#topicbody").innerHTML=`<div class="topic-head"><div><h2 tabindex="-1">${t.name}</h2><p class="lead">${t.one}</p></div>
+      <button class="btn ${done[t.id]?"ok":""}" id="markdone" aria-pressed="${!!done[t.id]}">${done[t.id]?"✓ 已複習（點擊取消）":"標記為已複習"}</button></div>
+      <details class="topic-index"><summary>本主題目錄</summary>
+        <ol>${t.secs.map((s,i)=>`<li><button type="button" data-section="${i}">${s.t}</button></li>`).join("")}</ol>
+      </details>
+      ${diagramMarkup(TOPIC_DIAGRAMS[t.id],"topic-visual")}
       ${t.secs.map(s=>`<details class="sec" ${s.advanced?"":"open"}><summary><span>${s.t}</span></summary><div class="body">${body(s.body)}</div></details>`).join("")}
       <h3>易混淆點</h3><ul class="tight confuse">${t.confuse.map(c=>`<li>${c}</li>`).join("")}</ul>
       <div class="toolbar" style="justify-content:space-between;margin-top:1.2rem"><button class="btn" id="prevT" ${t.id==="t1"?"disabled":""}>← 上一主題</button><button class="btn primary" id="nextT" ${t.id==="t7"?"disabled":""}>下一主題 →</button></div>`;
-    pauseTopicDiagram=connectTopicDiagram(TOPIC_DIAGRAMS[t.id]);
-    $("#markdone").onclick=()=>{done[t.id]=!done[t.id];store("done",done);updProg();paint();toast(done[t.id]?"已標記為已複習":"已取消標記")};
-    $("#prevT").onclick=()=>{cur="t"+(parseInt(cur[1])-1);store("topic",cur);paint();window.scrollTo({top:0})};
-    $("#nextT").onclick=()=>{cur="t"+(parseInt(cur[1])+1);store("topic",cur);paint();window.scrollTo({top:0})};
-    $("#tsearch").value="";updProg()};
+    const diagrams=[TOPIC_DIAGRAMS[t.id],...t.secs.flatMap(s=>s.body.filter(it=>it.diagram).map(it=>it.diagram))];
+    const pauses=[...v.querySelectorAll("figure[data-frame]")].map((figure,i)=>connectTopicDiagram(figure,diagrams[i]));
+    pauseTopicDiagram=()=>pauses.forEach(pause=>pause());
+    $(".topic-index").onclick=e=>{
+      const button=e.target.closest("[data-section]");
+      if(!button)return;
+      if($("#tsearch").value){$("#tsearch").value="";$("#tsearch").dispatchEvent(new Event("input"))}
+      const section=v.querySelectorAll("details.sec")[Number(button.dataset.section)];
+      section.open=true;section.querySelector("summary").focus();
+    };
+    $("#markdone").onclick=e=>{
+      done[t.id]=!done[t.id];store("done",done);updProg();
+      const button=e.currentTarget;
+      button.classList.toggle("ok",done[t.id]);button.setAttribute("aria-pressed",done[t.id]);
+      button.textContent=done[t.id]?"✓ 已複習（點擊取消）":"標記為已複習";
+    };
+    const move=amount=>{cur="t"+(parseInt(cur[1])+amount);store("topic",cur);paint();$("#topicbody h2").focus()};
+    $("#prevT").onclick=()=>move(-1);
+    $("#nextT").onclick=()=>move(1);
+    $("#tsearch").value="";$("#tstatus").hidden=true;updProg()};
   v.querySelector("#topictabs").onclick=e=>{const b=e.target.closest("button");if(!b)return;cur=b.dataset.id;store("topic",cur);paint()};
   $("#openall").onclick=()=>v.querySelectorAll("details.sec").forEach(d=>d.open=true);
-  $("#closeall").onclick=()=>v.querySelectorAll("details.sec").forEach(d=>d.open=false);
+  $("#closeall").onclick=()=>{pauseTopicDiagram();v.querySelectorAll("details.sec").forEach(d=>d.open=false)};
   $("#tsearch").oninput=e=>{const q=e.target.value.trim().toLowerCase();let hit=0;v.querySelectorAll("details.sec").forEach(d=>{const m=!q||d.textContent.toLowerCase().includes(q);d.hidden=!m;if(m&&q){d.open=true;hit++}});
-    if(q)toast(hit?`${hit} 個段落符合`:"沒有符合的段落")};
+    const status=$("#tstatus");status.hidden=!q;status.textContent=hit?`${hit} 個段落符合`:"沒有符合的段落"};
   paint()};
 
 // ---- 六條主線 ----

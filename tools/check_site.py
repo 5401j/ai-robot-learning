@@ -42,6 +42,17 @@ def check(browser, url, width):
             expect(page.locator(f"#v-{view}")).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (view, width)
 
+        page.evaluate("location.hash = 'local'")
+        local = page.get_by_role("region", name="開啟本機版")
+        expect(local).to_be_visible()
+        link = local.get_by_role("link", name="開啟本機版（新分頁）")
+        expect(link).to_have_attribute("href", "http://127.0.0.1:8766/")
+        expect(link).to_have_attribute("rel", "noopener noreferrer")
+        expect(local.locator("form, input, iframe")).to_have_count(0)
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), ("local", width)
+        local.get_by_role("link", name="返回公開版").click()
+        expect(page.locator("#v-overview")).to_be_visible()
+
         page.locator('#nav [data-view="overview"]').click()
         page.get_by_role("link", name="閱讀七大主題").click()
         expect(page.locator("#v-topics")).to_be_visible()

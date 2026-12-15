@@ -106,6 +106,11 @@ VIEWS.forEach(([id,label])=>{
   s.className="view";s.id="v-"+id;s.setAttribute("role","tabpanel");
   s.setAttribute("aria-labelledby",b.id);s.tabIndex=0;main.appendChild(s)
 });
+const localEntrance=document.createElement("section");
+localEntrance.className="view";
+localEntrance.id="v-local";
+localEntrance.setAttribute("aria-labelledby","local-title");
+main.appendChild(localEntrance);
 nav.addEventListener("keydown",e=>{
   const keys=["ArrowLeft","ArrowRight","Home","End"];
   if(!keys.includes(e.key))return;
@@ -117,12 +122,12 @@ nav.addEventListener("keydown",e=>{
     (index+(e.key==="ArrowLeft"?-1:1)+buttons.length)%buttons.length;
   buttons[next].focus();buttons[next].click();
 });
-function show(id){if(!VIEWS.some(v=>v[0]===id))id="overview";
+function show(id){if(id!=="local"&&!VIEWS.some(v=>v[0]===id))id="overview";
   if(id!=="topics")pauseTopicDiagram();
   nav.querySelectorAll("button").forEach(b=>{
     const selected=b.dataset.view===id;
     b.setAttribute("aria-selected",selected);
-    b.tabIndex=selected?0:-1;
+    b.tabIndex=selected||(id==="local"&&b.dataset.view==="overview")?0:-1;
   });
   main.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id==="v-"+id));
   if(RENDER[id]&&!RENDER[id].done){RENDER[id]();RENDER[id].done=true}
@@ -136,6 +141,14 @@ function updProg(){const n=TOPICS.filter(t=>done[t.id]).length;$("#prog").style.
   document.querySelectorAll("#topictabs button").forEach(b=>b.classList.toggle("done",!!done[b.dataset.id]))}
 
 const RENDER={};
+RENDER.local=()=>{localEntrance.innerHTML=`
+<h2 id="local-title">開啟本機版</h2>
+<p class="lead">在已啟動本機版的電腦上開啟。瀏覽器會在連線到本機之後詢問帳號和本次啟動的密碼。</p>
+<p>帳號為 <code>local</code>。密碼顯示在啟動本機版的終端機。</p>
+<div class="toolbar">
+  <a class="btn primary" href="http://127.0.0.1:8766/" target="_blank" rel="noopener noreferrer">開啟本機版（新分頁）</a>
+  <a class="btn" href="#overview">返回公開版</a>
+</div>`};
 // ---- 總覽 ----
 RENDER.overview=()=>{$("#v-overview").innerHTML=`
 <h2>從文字預測到可靠流程</h2>

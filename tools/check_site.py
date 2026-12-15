@@ -38,6 +38,11 @@ def check(browser, url, width):
             page.locator(f'#topictabs [data-id="t{number}"]').click()
             expect(page.locator("#topicbody h2")).to_be_visible()
             expect(page.locator("#topicbody .quote")).to_be_visible()
+            if number == 1:
+                expect(page.locator("#topicbody summary").first).to_contain_text("CNN、RNN／LSTM")
+            if number == 2:
+                expect(page.get_by_text("從預訓練到 SFT：模型在學什麼", exact=True)).to_be_visible()
+                expect(page.get_by_text("LoRA 與 QLoRA：訓練哪些權重，省哪種成本", exact=True)).to_be_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (number, width)
             advanced = page.locator("#topicbody details").filter(has_text="工程深入｜")
             expect(advanced).to_have_count(1)

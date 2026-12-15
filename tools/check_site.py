@@ -58,6 +58,7 @@ def check(browser, url, width):
             diagram.get_by_role("button", name="上一步", exact=True).click()
             expect(diagram).to_have_attribute("data-frame", "0")
             expect(page.locator("#topicbody .quote")).to_be_visible()
+            sections = page.locator("details.sec > summary")
             for inline in page.locator("details.sec figure[data-frame]").all():
                 inline.get_by_role("button", name="下一步").click()
                 expect(inline).to_have_attribute("data-frame", "1")
@@ -66,10 +67,10 @@ def check(browser, url, width):
                 index = page.locator(".topic-index")
                 index.locator("summary").click()
                 index.get_by_role("button", name="從文字到注意力").click()
-                expect(page.locator("details.sec > summary").filter(has_text="從文字到注意力")).to_be_focused()
+                expect(sections.filter(has_text="從文字到注意力")).to_be_focused()
                 expect(page.locator(".attention-mask tr[aria-current=step] th")).to_have_text("位置 2")
-                expect(page.locator("details.sec > summary").first).to_contain_text("CNN、RNN／LSTM")
-                expect(page.get_by_text("架構參數會改變什麼", exact=True)).to_be_visible()
+                expect(sections.first).to_contain_text("CNN、RNN／LSTM")
+                expect(sections.filter(has_text="架構參數會改變什麼")).to_be_visible()
                 if width != 320:
                     diagram.get_by_role("button", name="播放示意").click()
                     expect(diagram).to_have_attribute("data-frame", "1")
@@ -79,10 +80,9 @@ def check(browser, url, width):
                     assert page.locator(".conv-window").evaluate(
                         "(element) => getComputedStyle(element).transitionDuration") == "0s"
             if number == 2:
-                expect(page.get_by_text("從預訓練到 SFT：模型在學什麼", exact=True)).to_be_visible()
-                expect(page.get_by_text("LoRA 與 QLoRA：訓練哪些權重，省哪種成本", exact=True)).to_be_visible()
-                expect(page.get_by_text("微調參數怎麼影響結果", exact=True)).to_be_visible()
-                expect(page.get_by_text("訓練指標怎麼讀：Loss、Perplexity 與任務表現", exact=True)).to_be_visible()
+                for heading in ("從預訓練到 SFT：模型在學什麼", "LoRA 與 QLoRA：訓練哪些權重，省哪種成本",
+                                "微調參數怎麼影響結果", "訓練指標怎麼讀：Loss、Perplexity 與任務表現"):
+                    expect(sections.filter(has_text=heading)).to_be_visible()
                 expect(page.locator(".loss-chart .loss-track")).to_have_count(4)
             assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (number, width)
             advanced = page.locator("#topicbody details.sec").filter(has_text="工程深入｜")
